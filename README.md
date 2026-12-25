@@ -1,70 +1,80 @@
-# Projeto de E-commerce com Arquitetura de Microserviços
+# E-commerce com Microsserviços (Spring Boot + Spring Cloud)
 
-Este projeto demonstra a implementação de uma arquitetura de microserviços para um sistema de e-commerce simples. A aplicação é construída utilizando Java com o ecossistema Spring, incluindo Spring Boot e Spring Cloud.
+![Java](https://img.shields.io/badge/Java-21-007396?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.0-6DB33F?style=flat-square&logo=spring&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
-## Arquitetura
+Projeto de estudo prático de microsserviços em Java com **Spring Cloud**: descoberta dinâmica de serviços com **Eureka**, roteamento centralizado com **API Gateway** e comunicação HTTP entre serviços usando `@LoadBalanced RestTemplate`.
 
-O sistema é composto por quatro serviços principais que trabalham em conjunto para fornecer a funcionalidade de um e-commerce:
+## Arquitetura dos serviços
 
-1.  **Service Discovery (Eureka Server):**
+```mermaid
+flowchart LR
+    C["Cliente HTTP"] -->|"Porta 8040"| GW["api-gateway"]
+    GW -->|"/api/products/**"| CAT["product-catalog-service (:8081)"]
+    GW -->|"/api/orders/**"| ORD["order-service (:8082)"]
+    ORD -->|"RestTemplate (@LoadBalanced)"| CAT
+    GW -.->|"Service Discovery"| EU["ServiceDiscovery / Eureka (:8761)"]
+    CAT -.->|"Registro"| EU
+    ORD -.->|"Registro"| EU
+```
 
-      * **Propósito:** Atua como o "catálogo telefônico" da aplicação. Todos os outros microserviços se registram no Eureka, permitindo que eles se encontrem e se comuniquem dinamicamente sem a necessidade de conhecerem os endereços de IP e portas uns dos outros.
-      * **Funcionamento:** Ele mantém um registro de todas as instâncias de serviço ativas. Quando um serviço precisa se comunicar com outro, ele consulta o Eureka para obter a localização do serviço desejado.
+| Pasta / Módulo | Nome no Eureka | Porta | Papel |
+| :--- | :--- | :---: | :--- |
+| `ServiceDiscovery` | — | `8761` | Servidor Eureka onde todos os microsserviços se registram |
+| `api-gateway` | `api-gateway` | `8040` | Ponto único de entrada; roteia `/api/products/**` e `/api/orders/**` removendo o prefixo `/api` |
+| `catalogoProduto` | `product-catalog-service` | `8081` | Mantém catálogo inicial em memória e expõe consulta de produtos |
+| `Pedido` | `order-service` | `8082` | Recebe pedidos, consulta o catálogo pelo nome do serviço no Eureka, valida estoque e calcula o total |
 
-2.  **API Gateway:**
+## Endpoints (via API Gateway em `http://localhost:8040`)
 
-      * **Propósito:** É o ponto de entrada único para todas as requisições externas. Ele atua como um intermediário entre os clientes e os microserviços.
-      * **Funcionalidades:**
-          * **Roteamento:** Encaminha as requisições para os microserviços apropriados com base no caminho da URL (ex: `/api/products` é roteado para o `product-catalog-service`).
-          * **Balanceamento de Carga:** Utiliza o Service Discovery para distribuir as requisições entre as instâncias disponíveis de um serviço.
-          * **Segurança e Filtros:** Pode ser configurado para lidar com autenticação, autorização, logging e outras tarefas transversais.
+| Método | Rota | Descrição |
+| :--- | :--- | :--- |
+| `GET` | `/api/products` | Lista todos os produtos do catálogo |
+| `GET` | `/api/products/{id}` | Busca um produto pelo ID (`1`, `2` ou `3`) |
+| `POST` | `/api/orders` | Cria um pedido consultando preço e estoque no `product-catalog-service` |
 
-3.  **Catálogo de Produtos (`product-catalog-service`):**
+### Exemplo de criação de pedido
 
-      * **Propósito:** Gerencia todas as operações relacionadas a produtos.
-      * **Funcionalidades:**
-          * Expõe um endpoint (`/products`) para listar todos os produtos disponíveis.
-          * Expõe um endpoint (`/products/{id}`) para buscar um produto específico pelo seu ID.
-          * Inicializa com uma lista de produtos pré-cadastrados (Notebook, Mouse e Monitor) para fins de demonstração.
+```bash
+curl -X POST http://localhost:8040/api/orders \
+  -H "Content-Type: application/json" \
+  -d '{"productId": 1, "quantity": 2}'
+```
 
-4.  **Serviço de Pedidos (`order-service`):**
+## Como rodar localmente
 
-      * **Propósito:** Responsável por gerenciar a criação e o processamento de pedidos.
-      * **Funcionalidades:**
-          * Expõe um endpoint (`/orders`) para a criação de novos pedidos.
-          * Comunica-se com o `product-catalog-service` para verificar a existência e o estoque de um produto antes de criar um pedido.
-          * Calcula o valor total do pedido com base no preço do produto e na quantidade solicitada.
+### Pré-requisitos
+- JDK 21+
+- Maven (ou usar o `./mvnw` incluído em cada pasta)
 
-## Tecnologias Utilizadas
+### Ordem de inicialização
 
-  * **Java 21:** Versão da linguagem de programação utilizada no projeto.
-  * **Spring Boot:** Framework principal para a criação rápida e simplificada de aplicações Java autossuficientes.
-  * **Spring Cloud:** Utilizado para a construção de padrões de sistemas distribuídos:
-      * **Spring Cloud Netflix Eureka:** Para a implementação do Service Discovery.
-      * **Spring Cloud Gateway:** Para a implementação do API Gateway.
-  * **Maven:** Ferramenta de gerenciamento de dependências e automação de build do projeto.
-  * **Lombok:** Biblioteca utilizada para reduzir a verbosidade do código Java, principalmente em classes de modelo (DTOs e Entidades).
-  * **RestTemplate:** Utilizado para a comunicação síncrona (HTTP) entre os microserviços, com a anotação `@LoadBalanced` para integração com o Eureka.
+Abra 4 terminais a partir da raiz do repositório e suba os serviços nesta ordem:
 
-## Como Executar
+```bash
+# 1. Eureka Server (aguarde subir em http://localhost:8761)
+cd ServiceDiscovery && ./mvnw spring-boot:run
 
-1.  **Inicie o Service Discovery:**
+# 2. Catálogo de Produtos (porta 8081)
+cd catalogoProduto && ./mvnw spring-boot:run
 
-      * Navegue até o diretório `ServiceDiscovery` e execute a aplicação.
-      * Acesse `http://localhost:8761` para ver o painel do Eureka.
+# 3. Serviço de Pedidos (porta 8082)
+cd Pedido && ./mvnw spring-boot:run
 
-2.  **Inicie os outros microserviços:**
+# 4. API Gateway (porta 8040)
+cd api-gateway && ./mvnw spring-boot:run
+```
 
-      * Execute, em qualquer ordem, o `catalogoProduto`, `Pedido` e `api-gateway`.
-      * Verifique no painel do Eureka se todos os serviços (`PRODUCT-CATALOG-SERVICE`, `ORDER-SERVICE`, `API-GATEWAY`) estão registrados.
+Acesse `http://localhost:8761` para confirmar que `API-GATEWAY`, `ORDER-SERVICE` e `PRODUCT-CATALOG-SERVICE` aparecem registrados no painel do Eureka.
 
-3.  **Interaja com a API:**
+## Evoluções planejadas
 
-      * **Listar produtos:** Faça uma requisição GET para `http://localhost:8040/api/products`.
-      * **Criar um pedido:** Faça uma requisição POST para `http://localhost:8040/api/orders` com um corpo JSON como:
-        ```json
-        {
-          "productId": 1,
-          "quantity": 2
-        }
-        ```
+- Persistir catálogo e pedidos em bancos independentes (PostgreSQL) com baixa de estoque real.
+- Adicionar resiliência nas chamadas entre serviços com Resilience4j (Circuit Breaker e Retry).
+- Orquestrar os 4 módulos com `docker-compose.yml`.
+
+## Licença
+
+MIT — veja [LICENSE](LICENSE).

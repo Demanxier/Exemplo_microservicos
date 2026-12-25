@@ -1,11 +1,11 @@
 server:
-  port: 8081 # Porta para este serviÁo
+  port: 8081 # Porta do servi√ßo de cat√°logo
 
 spring:
   application:
-    name: product-catalog-service # Nome que ser· registrado no Eureka
+    name: product-catalog-service # Nome registrado no Eureka
 
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/ # EndereÁo do Eureka Server
+      defaultZone: http://localhost:8761/eureka/ # Endere√ßo do Eureka Server

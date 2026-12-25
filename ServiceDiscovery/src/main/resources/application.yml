@@ -2,6 +2,6 @@ server:
   port: 8761
 
 eureka:
-  cliente:
-    register-with-eureka: false # O próprio servidor não precisa se registrar
-    fetch-registry: false # Não precisa buscar o registro, ele é o registro
+  client:
+    register-with-eureka: false # O prÃ³prio servidor nÃ£o precisa se registrar
+    fetch-registry: false # NÃ£o precisa buscar o registro, ele Ã© o registro

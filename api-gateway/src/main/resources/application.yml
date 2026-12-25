@@ -1,5 +1,5 @@
 server:
-  port: 8040 # Ponto de entrada da aplicação
+  port: 8040 # Ponto de entrada da aplicaÃ§Ã£o
 
 spring:
   application:
@@ -8,24 +8,25 @@ spring:
     gateway:
       discovery:
         locator:
-          enabled: true # Habilita a busca de serviços no Eureka
-          lower-case-service-id: true # Converte o nome do serviço para minúsculo
+          enabled: true # Habilita a busca de serviÃ§os no Eureka
+          lower-case-service-id: true # Converte o nome do serviÃ§o para minÃºsculo
       routes:
-        # Rota para o serviço de catálogo de produtos
+        # Rota para o serviÃ§o de catÃ¡logo de produtos
         - id: product-catalog-service
-          uri: lb://product-catalog-service # lb:// indica que o balanceamento de carga (via Eureka) deve ser usado
+          uri: lb://product-catalog-service # Balanceamento de carga via Eureka
           predicates:
-            - Path=/api/products/** # Qualquer requisição para /api/products/...
+            - Path=/api/products/**
           filters:
-            - StripPrefix=1 # Remove o '/api' antes de encaminhar para o microsserviço
+            - StripPrefix=1 # Remove o '/api' antes de encaminhar
 
-        # Rota para o serviço de pedidos
+        # Rota para o serviÃ§o de pedidos
         - id: order-service
           uri: lb://order-service
           predicates:
             - Path=/api/orders/**
           filters:
             - StripPrefix=1
+
 eureka:
   client:
     service-url:
